@@ -7,6 +7,8 @@ The project keeps both features in one extension lifecycle, avoiding the
 competing window-shader implementations that can cause square artifacts during
 tiling and resizing.
 
+As of version v1.0.56, complete refactoring: All code has been rewritten to ensure the project's independence.
+
 ## Features
 
 - Tiling Assistant layouts, shortcuts, popup tiling and resize handling.

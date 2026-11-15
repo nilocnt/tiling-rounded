@@ -1,6 +1,6 @@
 # Tiling Assistant + Rounded Corners
 
-An experimental GNOME Shell extension that combines **Tiling Assistant v55**
+An experimental GNOME Shell extension that combines **Tiling Assistant v56**
 with the current **Rounded Window Corners Reborn** effect.
 
 The project keeps both features in one extension lifecycle, avoiding the

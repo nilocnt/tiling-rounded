@@ -4,6 +4,7 @@ import { _, Main } from '../dependencies/shell.js';
 import { Direction, DynamicKeybindings, Settings, Shortcuts } from '../common.js';
 import { Rect, Util } from './utility.js';
 import { TilingWindowManager as Twm } from './tilingWindowManager.js';
+import { SizeChangeAnimation } from './sizeChangeAnimation.js';
 
 /**
  * Class to handle the keyboard shortcuts (on the extension side) except the
@@ -196,14 +197,10 @@ export default class TilingKeybindingHandler {
                 if (x === currRect.x && y === currRect.y)
                     return;
 
-                const wActor = window.get_compositor_private();
-                wActor && Main.wm._prepareAnimationInfo(
-                    global.window_manager,
-                    wActor,
-                    currRect,
-                    Meta.SizeChange.UNMAXIMIZE
-                );
+                // Only the position changes, the size stays the same.
+                const sizeAnim = SizeChangeAnimation.prepare(window, currRect);
                 window.move_frame(false, x, y);
+                sizeAnim?.start(currRect);
             }
         // Tile a window but ignore T-A features
         } else if (['tile-top-half-ignore-ta', 'tile-bottom-half-ignore-ta',

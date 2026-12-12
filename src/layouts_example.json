@@ -108,5 +108,270 @@
                 "loopType": null
             }
         ]
+    },
+    {
+        "_name": "WinZones: Thirds",
+        "_items": [
+            {
+                "rect": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 0.3333333333333333,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.3333333333333333,
+                    "y": 0,
+                    "width": 0.3333333333333333,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.6666666666666666,
+                    "y": 0,
+                    "width": 0.3333333333333333,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            }
+        ]
+    },
+    {
+        "_name": "WinZones: One Third + Two Thirds",
+        "_items": [
+            {
+                "rect": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 0.3333333333333333,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.3333333333333333,
+                    "y": 0,
+                    "width": 0.6666666666666666,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            }
+        ]
+    },
+    {
+        "_name": "WinZones: Main + Side Stack",
+        "_items": [
+            {
+                "rect": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 0.6,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.6,
+                    "y": 0,
+                    "width": 0.4,
+                    "height": 0.5
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.6,
+                    "y": 0.5,
+                    "width": 0.4,
+                    "height": 0.5
+                },
+                "appId": null,
+                "loopType": null
+            }
+        ]
+    },
+    {
+        "_name": "WinZones: Priority",
+        "_items": [
+            {
+                "rect": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 0.25,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.25,
+                    "y": 0,
+                    "width": 0.5,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.75,
+                    "y": 0,
+                    "width": 0.25,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            }
+        ]
+    },
+    {
+        "_name": "WinZones: Four Columns",
+        "_items": [
+            {
+                "rect": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 0.25,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.25,
+                    "y": 0,
+                    "width": 0.25,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.5,
+                    "y": 0,
+                    "width": 0.25,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.75,
+                    "y": 0,
+                    "width": 0.25,
+                    "height": 1
+                },
+                "appId": null,
+                "loopType": null
+            }
+        ]
+    },
+    {
+        "_name": "WinZones: Grid 3×2",
+        "_items": [
+            {
+                "rect": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 0.3333333333333333,
+                    "height": 0.5
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.3333333333333333,
+                    "y": 0,
+                    "width": 0.3333333333333333,
+                    "height": 0.5
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.6666666666666666,
+                    "y": 0,
+                    "width": 0.3333333333333333,
+                    "height": 0.5
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0,
+                    "y": 0.5,
+                    "width": 0.3333333333333333,
+                    "height": 0.5
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.3333333333333333,
+                    "y": 0.5,
+                    "width": 0.3333333333333333,
+                    "height": 0.5
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0.6666666666666666,
+                    "y": 0.5,
+                    "width": 0.3333333333333333,
+                    "height": 0.5
+                },
+                "appId": null,
+                "loopType": null
+            }
+        ]
+    },
+    {
+        "_name": "Top and Bottom",
+        "_items": [
+            {
+                "rect": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 0.5
+                },
+                "appId": null,
+                "loopType": null
+            },
+            {
+                "rect": {
+                    "x": 0,
+                    "y": 0.5,
+                    "width": 1,
+                    "height": 0.5
+                },
+                "appId": null,
+                "loopType": null
+            }
+        ]
     }
 ]

@@ -4,6 +4,7 @@ import { getWindows } from '../dependencies/unexported/altTab.js';
 
 import { Orientation, Settings } from '../common.js';
 import { Rect, Util } from './utility.js';
+import { SizeChangeAnimation } from './sizeChangeAnimation.js';
 
 /**
  * Singleton responsible for tiling. Implement the signals in a separate Clutter
@@ -32,6 +33,8 @@ export class TilingWindowManager {
             window.connectObject(
                 'unmanaging',
                 () => {
+                    window.disconnectObject(this);
+                    this.deleteTilingState(window);
                     window.assertExistence = () => {
                         throw new Error(
                             'Trying to operate on an unmanaging window!'
@@ -216,24 +219,18 @@ export class TilingWindowManager {
         const horizontalMaximize =
             !maximize && x === workArea.x && width === workArea.width;
 
-        // Animations
-        const wActor = window.get_compositor_private();
+        // Animations. Half tiles get maximized in one direction below, so
+        // Mutter and the Shell already animate those themselves.
+        // TODO: no animation if going from maximized -> tiled and back to back multiple times?
+        let sizeAnim = null;
         if (
             Settings.getBoolean('enable-tile-animations') &&
-            wActor &&
             !wasTiled &&
-            !skipAnim
-        ) {
-            wActor.remove_all_transitions();
-            // HACK => journalctl: 'error in size change accounting'...?
-            // TODO: no animation if going from maximized -> tiled and back to back multiple times?
-            Main.wm._prepareAnimationInfo(
-                global.window_manager,
-                wActor,
-                oldRect.meta,
-                Meta.SizeChange.MAXIMIZE
-            );
-        }
+            !skipAnim &&
+            !verticalMaximize &&
+            !horizontalMaximize
+        )
+            sizeAnim = SizeChangeAnimation.prepare(window, oldRect);
 
         if (!verticalMaximize && !horizontalMaximize && !maximize &&
                 window.override_constraints) {
@@ -267,6 +264,7 @@ export class TilingWindowManager {
         window.move_to_monitor(monitor);
         window.move_frame(true, x, y);
         window.move_resize_frame(true, x, y, width, height);
+        sizeAnim?.start({ x, y, width, height });
 
         if (verticalMaximize) {
             if (window.set_maximize_flags)
@@ -337,18 +335,11 @@ export class TilingWindowManager {
         else
             window.raise_and_make_recent();
 
-        // Animation
-        const untileAnim = Settings.getBoolean('enable-untile-animations');
-        const wActor = window.get_compositor_private();
-        if (untileAnim && !wasMaximized && wActor && !skipAnim) {
-            wActor.remove_all_transitions();
-            Main.wm._prepareAnimationInfo(
-                global.window_manager,
-                wActor,
-                window.get_frame_rect(),
-                Meta.SizeChange.UNMAXIMIZE
-            );
-        }
+        // Animation. Not for maximized windows: Mutter and the Shell already
+        // animate the unmaximize.
+        let sizeAnim = null;
+        if (Settings.getBoolean('enable-untile-animations') && !wasMaximized && !skipAnim)
+            sizeAnim = SizeChangeAnimation.prepare(window, window.get_frame_rect());
 
         if (!wasMaximized && window.override_constraints) {
             window.override_constraints(Meta.WindowConstraint.NONE,
@@ -362,11 +353,13 @@ export class TilingWindowManager {
         const oldRect = window.untiledRect;
         if (restoreFullPos) {
             window.move_resize_frame(userOp, oldRect.x, oldRect.y, oldRect.width, oldRect.height);
+            sizeAnim?.start(oldRect);
         } else {
             // Resize the window while keeping the relative x pos (of the pointer)
             const currWindowFrame = new Rect(window.get_frame_rect());
 
             window.move_resize_frame(userOp, currWindowFrame.x, currWindowFrame.y, oldRect.width, oldRect.height);
+            sizeAnim?.start(oldRect);
         }
 
         this.clearTilingProps(window.get_id());
@@ -576,6 +569,8 @@ export class TilingWindowManager {
             window && window.disconnect(signals.get(TilingSignals.UNMANAGING));
             signals.set(TilingSignals.UNMANAGING, 0);
         }
+
+        this._signals.deleteSignalsFor(windowId);
 
         if (!this._tileGroups.has(windowId))
             return;
@@ -1522,5 +1517,9 @@ class TilingSignals {
         }
 
         return ret;
+    }
+
+    deleteSignalsFor(windowId) {
+        this._ids.delete(windowId);
     }
 };

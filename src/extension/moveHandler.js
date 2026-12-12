@@ -1,11 +1,10 @@
 import { Clutter, GLib, GObject, Gio, Meta, Mtk } from '../dependencies/gi.js';
 import { Main, WindowManager } from '../dependencies/shell.js';
-import { WINDOW_ANIMATION_TIME } from '../dependencies/unexported/windowManager.js';
 
 import { MoveModes, Orientation, Settings } from '../common.js';
-import { Rect, Util } from './utility.js';
+import { Rect, Util, WINDOW_ANIMATION_TIME } from './utility.js';
 import { TilingWindowManager as Twm } from './tilingWindowManager.js';
-import { LayoutPicker, LayoutPickerTileType } from './layoutPicker.js';
+import { LayoutPicker } from './layoutPicker.js';
 
 const [MajorShellVersion] = Util.getShellVersion();
 
@@ -111,6 +110,7 @@ export default class TilingMoveHandler {
         handleWindowActionKeyConflict();
 
         this._layoutPicker = new LayoutPicker();
+        this._pendingFavoriteLayoutIndex = null;
     }
 
     destroy() {
@@ -126,7 +126,7 @@ export default class TilingMoveHandler {
 
         if (this._latestMonitorLockTimerId) {
             GLib.Source.remove(this._latestMonitorLockTimerId);
-            this._latestMonitorLockTimerId = null;
+        this._latestMonitorLockTimerId = null;
         }
 
         if (this._latestPreviewTimerId) {
@@ -162,6 +162,8 @@ export default class TilingMoveHandler {
     _onMoveStarted(window, grabOp) {
         if (window.is_skip_taskbar())
             return;
+
+        this._pendingFavoriteLayoutIndex = null;
 
         // The picker is driven by the pointer, so it is useless for a
         // keyboard-driven move.
@@ -278,6 +280,15 @@ export default class TilingMoveHandler {
             }
 
             if (this._tileRect) {
+                if (this._pendingFavoriteLayoutIndex !== null) {
+                    const favorites = Settings.getStrv('favorite-layouts');
+                    while (favorites.length <= this._monitorNr)
+                        favorites.push('-1');
+                    favorites[this._monitorNr] =
+                        `${this._pendingFavoriteLayoutIndex}`;
+                    Settings.setStrv('favorite-layouts', favorites);
+                }
+
                 // Ctrl-drag to replace some windows in a tile group / create a new tile group
                 // with at least 1 window being part of multiple tile groups.
                 let isCtrlReplacement = false;
@@ -328,6 +339,7 @@ export default class TilingMoveHandler {
             this._freeScreenRects = [];
             this._anchorRect = null;
             this._topTileGroup = null;
+            this._pendingFavoriteLayoutIndex = null;
             this._tilePreview.close();
             this._currPreviewMode = MoveModes.ADAPTIVE_TILING;
             this._isGrabOp = false;
@@ -347,7 +359,27 @@ export default class TilingMoveHandler {
         const [x, y] = this.getDragCoords();
         const currPointerPos = { x, y };
 
-        this._layoutPicker.onMoving(x, y, this._monitorNr);
+        const currentMonitor = global.display.get_current_monitor();
+        const layoutHit = this._layoutPicker.onMoving(x, y, currentMonitor);
+
+        if (layoutHit) {
+            this._lastPointerPos = currPointerPos;
+            this._previewZoneLayout(window, layoutHit, currentMonitor);
+            return GLib.SOURCE_CONTINUE;
+        }
+
+        // Keep the preview clear while the pointer is over the picker, even
+        // between thumbnails, so that edge tiling does not show behind it.
+        if (this._layoutPicker.contains(x, y)) {
+            this._lastPointerPos = currPointerPos;
+            this._tileRect = null;
+            this._pendingFavoriteLayoutIndex = null;
+            this._splitRects.clear();
+            this._tilePreview.close();
+            return GLib.SOURCE_CONTINUE;
+        }
+
+        this._pendingFavoriteLayoutIndex = null;
 
         if (lowPerfMode) {
             if (!this._isGrabOp) {
@@ -441,6 +473,30 @@ export default class TilingMoveHandler {
         this._currPreviewMode = newMode;
 
         return GLib.SOURCE_CONTINUE;
+    }
+
+    _previewZoneLayout(window, hit, monitor) {
+        if (this._currPreviewMode !== MoveModes.EDGE_TILING)
+            this._preparePreviewModeChange(MoveModes.EDGE_TILING, window);
+
+        this._currPreviewMode = MoveModes.EDGE_TILING;
+        this._monitorNr = monitor;
+        this._ignoreTA = false;
+        this._splitRects.clear();
+        this._pendingFavoriteLayoutIndex = hit.layoutIndex;
+
+        const activeWs = global.workspace_manager.get_active_workspace();
+        const workArea = activeWs.get_work_area_for_monitor(monitor);
+        const rect = hit.layoutRect;
+        this._tileRect = new Rect(
+            Math.round(workArea.x + rect.x * workArea.width),
+            Math.round(workArea.y + rect.y * workArea.height),
+            Math.round(rect.width * workArea.width),
+            Math.round(rect.height * workArea.height)
+        );
+
+        if (this._tilePreview.needsUpdate(this._tileRect))
+            this._tilePreview.open(window, this._tileRect.meta, monitor);
     }
 
     _preparePreviewModeChange(newMode, window) {
@@ -542,20 +598,12 @@ export default class TilingMoveHandler {
         const wRect = window.get_frame_rect();
         const workArea = new Rect(window.get_work_area_for_monitor(this._monitorNr));
 
-        const layoutPickerTileType = this._layoutPicker.tileType;
-        const isPicking = layoutPickerTileType !== LayoutPickerTileType.NONE;
-
         const vDetectionSize = Settings.getInt('vertical-preview-area');
-        const pointerAtTopEdge = this._lastPointerPos.y <= workArea.y + vDetectionSize ||
-            layoutPickerTileType === LayoutPickerTileType.TOP ||
-            layoutPickerTileType === LayoutPickerTileType.MAXIMIZE;
-        const pointerAtBottomEdge = this._lastPointerPos.y >= workArea.y2 - vDetectionSize ||
-            layoutPickerTileType === LayoutPickerTileType.BOTTOM;
+        const pointerAtTopEdge = this._lastPointerPos.y <= workArea.y + vDetectionSize;
+        const pointerAtBottomEdge = this._lastPointerPos.y >= workArea.y2 - vDetectionSize;
         const hDetectionSize = Settings.getInt('horizontal-preview-area');
-        const pointerAtLeftEdge = this._lastPointerPos.x <= workArea.x + hDetectionSize ||
-            layoutPickerTileType === LayoutPickerTileType.LEFT;
-        const pointerAtRightEdge = this._lastPointerPos.x >= workArea.x2 - hDetectionSize ||
-            layoutPickerTileType === LayoutPickerTileType.RIGHT;
+        const pointerAtLeftEdge = this._lastPointerPos.x <= workArea.x + hDetectionSize;
+        const pointerAtRightEdge = this._lastPointerPos.x >= workArea.x2 - hDetectionSize;
         // Also use window's pos for top and bottom area detection for quarters
         // because global.get_pointer's y isn't accurate (no idea why...) when
         // grabbing the titlebar & slowly going from the left/right sides to
@@ -563,17 +611,10 @@ export default class TilingMoveHandler {
         const titleBarGrabbed = this._lastPointerPos.y - wRect.y < 50;
         const windowAtTopEdge = titleBarGrabbed && wRect.y === workArea.y;
         const windowAtBottomEdge = wRect.y >= workArea.y2 - 75;
-        // An explicit picker selection always takes precedence over the edge
-        // detection, otherwise a physically detected edge could override it
-        // (e.g. show a quarter while the picker selected a half).
-        const tileTopLeftQuarter = layoutPickerTileType === LayoutPickerTileType.Q2 ||
-            !isPicking && pointerAtLeftEdge && (pointerAtTopEdge || windowAtTopEdge);
-        const tileTopRightQuarter = layoutPickerTileType === LayoutPickerTileType.Q1 ||
-            !isPicking && pointerAtRightEdge && (pointerAtTopEdge || windowAtTopEdge);
-        const tileBottomLeftQuarter = layoutPickerTileType === LayoutPickerTileType.Q3 ||
-            !isPicking && pointerAtLeftEdge && (pointerAtBottomEdge || windowAtBottomEdge);
-        const tileBottomRightQuarter = layoutPickerTileType === LayoutPickerTileType.Q4 ||
-            !isPicking && pointerAtRightEdge && (pointerAtBottomEdge || windowAtBottomEdge);
+        const tileTopLeftQuarter = pointerAtLeftEdge && (pointerAtTopEdge || windowAtTopEdge);
+        const tileTopRightQuarter = pointerAtRightEdge && (pointerAtTopEdge || windowAtTopEdge);
+        const tileBottomLeftQuarter = pointerAtLeftEdge && (pointerAtBottomEdge || windowAtBottomEdge);
+        const tileBottomRightQuarter = pointerAtRightEdge && (pointerAtBottomEdge || windowAtBottomEdge);
 
         if (tileTopLeftQuarter) {
             this._tileRect = Twm.getTileFor('tile-topleft-quarter', workArea, this._monitorNr);
@@ -594,15 +635,11 @@ export default class TilingMoveHandler {
             const shouldMaximize =
                     isLandscape && !Settings.getBoolean('enable-hold-maximize-inverse-landscape') ||
                     !isLandscape && !Settings.getBoolean('enable-hold-maximize-inverse-portrait');
-            const onlyMaximize = !isPicking &&
-                Settings.getBoolean('enable-layout-picker');
-            const tileRect = onlyMaximize || shouldMaximize && !isPicking ||
-                    layoutPickerTileType === LayoutPickerTileType.MAXIMIZE
+            const onlyMaximize = Settings.getBoolean('enable-layout-picker');
+            const tileRect = onlyMaximize || shouldMaximize
                 ? workArea
                 : Twm.getTileFor('tile-top-half', workArea, this._monitorNr);
-            const holdTileRect = !onlyMaximize &&
-                    (shouldMaximize && !isPicking ||
-                        layoutPickerTileType === LayoutPickerTileType.TOP)
+            const holdTileRect = !onlyMaximize && shouldMaximize
                 ? Twm.getTileFor('tile-top-half', workArea, this._monitorNr)
                 : workArea;
             // Dont open preview / start new timer if preview was already one for the top

@@ -10,20 +10,15 @@ import {
 } from '../dependencies/gi.js';
 import { Main } from '../dependencies/shell.js';
 import {
-    AppSwitcherPopup as AppSwitcherPopup49,
+    AppSwitcherPopup,
     AppIcon as BaseAppIcon,
     baseIconSizes,
     APP_ICON_HOVER_TIMEOUT
 } from '../dependencies/unexported/altTab.js';
-import { AppSwitcherPopup as AppSwitcherPopup48 } from '../dependencies/unexported/altTab-48.js';
 import * as SwitcherPopup from '../dependencies/unexported/switcherPopup.js';
 
 import { Settings } from '../common.js';
 import { TilingWindowManager as Twm } from './tilingWindowManager.js';
-import { Util } from './utility.js';
-
-const [MajorShellVersion] = Util.getShellVersion();
-const AppSwitcherPopup = MajorShellVersion < 49 ? AppSwitcherPopup48 : AppSwitcherPopup49;
 
 /**
  * Optionally, override GNOME's altTab / appSwitcher to group tileGroups
@@ -418,10 +413,6 @@ const AppSwitcherItem = GObject.registerClass({
         this.chainIcons = [];
 
         const winTracker = Shell.WindowTracker.get_default();
-        const path = GLib.build_filenamev([
-            Settings.getExtension().path, 'media', 'insert-link-symbolic.svg'
-        ]);
-        const icon = new Gio.FileIcon({ file: Gio.File.new_for_path(path) });
 
         const apps = this.isTileGroup
             // All apps (even duplicates)
@@ -445,7 +436,7 @@ const AppSwitcherItem = GObject.registerClass({
 
             // Chain
             const chain = new St.Icon({
-                gicon: icon,
+                icon_name: 'insert-link-symbolic',
                 icon_size: 18
             });
             this.add_child(chain);

@@ -35,6 +35,7 @@ function primaryModifier(mask) {
 }
 
 export const SwitcherPopup = GObject.registerClass({
+    GTypeName: 'TilingRoundedSwitcherPopup',
     GTypeFlags: GObject.TypeFlags.ABSTRACT,
 }, class SwitcherPopup extends St.Widget {
     _init(items) {
@@ -379,7 +380,9 @@ export const SwitcherPopup = GObject.registerClass({
     }
 });
 
-const SwitcherButton = GObject.registerClass(
+const SwitcherButton = GObject.registerClass({
+    GTypeName: 'TilingRoundedSwitcherButton',
+},
 class SwitcherButton extends St.Button {
     _init(square) {
         super._init({
@@ -399,6 +402,7 @@ class SwitcherButton extends St.Button {
 });
 
 export const SwitcherList = GObject.registerClass({
+    GTypeName: 'TilingRoundedSwitcherList',
     Signals: {
         'item-activated': {param_types: [GObject.TYPE_INT]},
         'item-entered': {param_types: [GObject.TYPE_INT]},

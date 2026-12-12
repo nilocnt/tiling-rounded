@@ -1,7 +1,6 @@
 import { Clutter, GObject, St } from '../dependencies/gi.js';
 import { Main } from '../dependencies/shell.js';
-import * as SwitcherPopup49 from '../dependencies/unexported/switcherPopup.js';
-import * as SwitcherPopup48 from '../dependencies/unexported/switcherPopup-48.js';
+import * as SwitcherPopup from '../dependencies/unexported/switcherPopup.js';
 
 import { Direction, Orientation } from '../common.js';
 import { Util } from './utility.js';
@@ -9,7 +8,6 @@ import { TilingWindowManager as Twm } from './tilingWindowManager.js';
 import * as AltTab from './altTab.js';
 
 const [MajorShellVersion] = Util.getShellVersion();
-const SwitcherPopup = MajorShellVersion < 49 ? SwitcherPopup48 : SwitcherPopup49;
 
 /**
  * Classes for the Tiling Popup, which opens when tiling a window
@@ -221,8 +219,9 @@ export const TilingSwitcherPopup = GObject.registerClass({
             return Clutter.EVENT_PROPAGATE;
         }
 
-        if (MajorShellVersion < 49)
-            return super.vfunc_button_press_event(buttonEvent);
+        // Nothing to chain up to: StWidget doesn't implement button_press_event
+        // and the SwitcherPopup closes on clicks outside with a gesture.
+        return Clutter.EVENT_PROPAGATE;
     }
 
     _keyPressHandler(keysym) {

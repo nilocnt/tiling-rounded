@@ -124,9 +124,7 @@ export function updateShadowActorStyle(win, actor, borderRadius, shadow, padding
     actor.style = `padding: ${SHADOW_PADDING}px;`;
     const child = actor.firstChild;
     const hideShadowForMaximizedFullscreen = !getPref('keep-shadow-for-maximized-fullscreen') &&
-        (win.maximizedHorizontally ||
-            win.maximizedVertically ||
-            win.fullscreen);
+        (isFullyMaximized(win) || win.fullscreen);
     const newChildStyle = hideShadowForMaximizedFullscreen
         ? 'opacity: 0;'
         : `background: white;
@@ -141,6 +139,20 @@ export function updateShadowActorStyle(win, actor, borderRadius, shadow, padding
         child.style = newChildStyle;
         child.queue_redraw();
     }
+}
+/**
+ * Whether the window is *really* maximized (both directions).
+ *
+ * The tiling engine tiles windows to halves with a one-directional maximize
+ * (`maximize(VERTICAL)` for left/right, `maximize(HORIZONTAL)` for top/bottom),
+ * so `maximizedHorizontally || maximizedVertically` is also true for half
+ * tiles. Those must not be treated as maximized windows.
+ *
+ * @param win - The window to check.
+ * @returns Whether the window is maximized horizontally and vertically.
+ */
+export function isFullyMaximized(win) {
+    return win.maximizedHorizontally && win.maximizedVertically;
 }
 /**
  * Check whether a window should have rounded corners.
@@ -187,7 +199,7 @@ export async function shouldEnableEffect(win) {
         return false;
     }
     // Skip maximized/fullscreen windows according to settings.
-    const maximized = win.maximizedHorizontally || win.maximizedVertically;
+    const maximized = isFullyMaximized(win);
     const fullscreen = win.fullscreen;
     const cfg = getRoundedCornersCfg(win);
     return (!(maximized || fullscreen) ||
@@ -200,11 +212,11 @@ export async function shouldEnableEffect(win) {
  * @param win - The window to check.
  * @returns whether the application uses Chromium.
  */
-export async function isChromium(win) {
+export function isChromium(win) {
     // biome-ignore lint/suspicious/noEqualsToNull: matching both null and undefined is intended.
     if (win._isChromium != null)
         return win._isChromium;
-    return await withProcMaps(win, contents => {
+    return withProcMaps(win, contents => {
         const hasChromiumShm = contents.includes('/dev/shm/.org.chromium.Chromium');
         win._isChromium = hasChromiumShm;
         logDebug(win.wmClass, 'chromium', hasChromiumShm);

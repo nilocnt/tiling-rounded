@@ -37,7 +37,9 @@ export function getWindows(workspace) {
     }).filter((w, i, a) => !w.skip_taskbar && a.indexOf(w) === i);
 }
 
-export const AppSwitcherPopup = GObject.registerClass(
+export const AppSwitcherPopup = GObject.registerClass({
+    GTypeName: 'TilingRoundedAppSwitcherPopup',
+},
 class AppSwitcherPopup extends SwitcherPopup.SwitcherPopup {
     _init() {
         super._init();
@@ -387,7 +389,9 @@ class AppSwitcherPopup extends SwitcherPopup.SwitcherPopup {
     }
 });
 
-export const AppIcon = GObject.registerClass(
+export const AppIcon = GObject.registerClass({
+    GTypeName: 'TilingRoundedAppIcon',
+},
 class AppIcon extends St.BoxLayout {
     _init(app) {
         super._init({
@@ -413,7 +417,9 @@ class AppIcon extends St.BoxLayout {
     }
 });
 
-const AppSwitcher = GObject.registerClass(
+const AppSwitcher = GObject.registerClass({
+    GTypeName: 'TilingRoundedAppSwitcher',
+},
 class AppSwitcher extends SwitcherPopup.SwitcherList {
     _init(apps, altTabPopup) {
         super._init(true);
@@ -633,7 +639,9 @@ class AppSwitcher extends SwitcherPopup.SwitcherList {
     }
 });
 
-const ThumbnailSwitcher = GObject.registerClass(
+const ThumbnailSwitcher = GObject.registerClass({
+    GTypeName: 'TilingRoundedThumbnailSwitcher',
+},
 class ThumbnailSwitcher extends SwitcherPopup.SwitcherList {
     _init(windows) {
         super._init(false);

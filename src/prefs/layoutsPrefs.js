@@ -35,6 +35,7 @@ export default class {
     constructor(settings, builder, path) {
         // Keep a reference to the settings for the shortcuts
         this._settings = settings;
+        this._path = path;
 
         // The Gtk.ListBox, which LayoutRows are added to
         this._layoutsListBox = builder.get_object('layouts_listbox');
@@ -60,6 +61,11 @@ export default class {
             const row = this._createLayoutRow(LayoutRow.getInstanceCount());
             row.toggleReveal();
         });
+
+        this._importWinZonesLayoutsButton =
+            builder.get_object('import_winzones_layouts_button');
+        this._importWinZonesLayoutsButton.connect(
+            'clicked', this._importWinZonesLayouts.bind(this));
 
         // Bind the general layouts keyboard shortcuts.
         ['search-popup-layout'].forEach(key => {
@@ -154,6 +160,34 @@ export default class {
         );
     }
 
+    _importWinZonesLayouts() {
+        const examplesFile = this._makeFile(
+            `${this._path}/src`, 'layouts_example.json');
+        const [success, contents] = examplesFile.load_contents(null);
+        if (!success)
+            return;
+
+        const layouts = JSON.parse(new TextDecoder().decode(contents));
+        const existingNames = new Set();
+        this._forEachLayoutRow(row => existingNames.add(row.getName()));
+
+        let imported = 0;
+        for (const layout of layouts.filter(l => l._name.startsWith('WinZones:'))) {
+            if (existingNames.has(layout._name))
+                continue;
+
+            const row = this._createLayoutRow(LayoutRow.getInstanceCount(), layout);
+            if (!row)
+                break;
+
+            existingNames.add(layout._name);
+            imported++;
+        }
+
+        if (imported)
+            this._applySaveButtonStyle('suggested-action');
+    }
+
     /**
      * @param {string} [parentPath=''] path to the parent directory.
      * @param {string} [fileName=''] name of the layouts file.
@@ -223,7 +257,7 @@ export default class {
     }
 
     _forEachLayoutRow(callback) {
-        for (let i = 0, child = this._layoutsListBox.get_first_child(); !!child; i++) {
+        for (let i = 0, child = this._layoutsListBox.get_first_child(); child; i++) {
             // Get a ref to the next widget in case the curr widget
             // gets destroyed during the function call.
             const nxtSibling = child.get_next_sibling();

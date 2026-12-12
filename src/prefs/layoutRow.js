@@ -108,6 +108,10 @@ export const LayoutRow = GObject.registerClass({
         return this._idx;
     }
 
+    getName() {
+        return this._layout.getName();
+    }
+
     /**
      * @returns {{_name: string, _items: {rect: object, appId: ?string, loopType: ?string}[]
      *      }|null} the layout object represented by this row.

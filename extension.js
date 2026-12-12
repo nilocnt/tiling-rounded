@@ -2,8 +2,8 @@
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 2 of the License, or
- * any later version.
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -13,7 +13,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
- * SPDX-License-Identifier: GPL-2.0-or-later
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 import { Gio, GLib, Meta } from './src/dependencies/gi.js';
@@ -25,6 +25,8 @@ import KeybindingHandler from './src/extension/keybindingHandler.js';
 import LayoutsManager from './src/extension/layoutsManager.js';
 import AltTabOverride from './src/extension/altTab.js';
 import FocusHintManager from './src/extension/focusHint.js';
+import MaximizedWindowGap from './src/extension/maximizedWindowGap.js';
+import { removeNumpadConflicts } from './src/extension/numpadConflicts.js';
 import { Rect, Util } from './src/extension/utility.js';
 import { enableEffect, disableEffect } from './rounded/manager/event_manager.js';
 import { initPrefs, uninitPrefs } from './rounded/utils/settings.js';
@@ -154,17 +156,42 @@ export default class TilingRoundedExtension extends Extension {
         const cancellable = new Gio.Cancellable();
         this._cancellable = cancellable;
         const settings = this.getSettings();
-        this.settings = (await import('./src/common.js')).Settings;
+
+        // enable() is async, so disable() can run between any two awaits.
+        // After every await, bail out if this run was cancelled: disable()
+        // has already torn down everything this run had set up, and carrying
+        // on would register handlers/effects that nobody cleans up. Check the
+        // local `cancellable`, not `this._cancellable`, which a newer enable()
+        // may already have replaced.
+        const commonModule = await import('./src/common.js');
+        if (cancellable.is_cancelled())
+            return;
+
+        this.settings = commonModule.Settings;
         this.settings.initialize(settings, this);
         this._settingsOverrider = new SettingsOverrider(this.settings);
 
         const twmModule = await import('./src/extension/tilingWindowManager.js');
+        if (cancellable.is_cancelled())
+            return;
 
         this._twm = twmModule.TilingWindowManager;
         this._twm.initialize();
+
+        try {
+            await Util.initialize(cancellable);
+        } catch (e) {
+            if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                return;
+
+            throw e;
+        }
+
+        if (cancellable.is_cancelled())
+            return;
+
         initPrefs(settings);
         enableEffect();
-        await Util.initialize(cancellable);
 
         this._moveHandler = new MoveHandler();
         this._resizeHandler = new ResizeHandler();
@@ -172,6 +199,7 @@ export default class TilingRoundedExtension extends Extension {
         this._layoutsManager = new LayoutsManager();
         this._focusHintManager = new FocusHintManager();
         this._altTabOverride = new AltTabOverride();
+        this._maximizedWindowGap = new MaximizedWindowGap();
 
         // Disable native tiling.
         this._settingsOverrider.add(new Gio.Settings({
@@ -208,6 +236,9 @@ export default class TilingRoundedExtension extends Extension {
                 'toggle-tiled-right', emptyStrvVariant);
         }
 
+        // The same for the numpad keys, which GNOME binds with other names.
+        this._overrideNumpadConflicts(commonModule.Shortcuts.getAllKeys());
+
         // Include tiled windows when dragging from the top panel.
         this._getDraggableWindowForPosition = Main.panel._getDraggableWindowForPosition;
         Main.panel._getDraggableWindowForPosition = function (stageX) {
@@ -228,6 +259,8 @@ export default class TilingRoundedExtension extends Extension {
 
         // Restore tiled window properties after session was unlocked.
         await this._loadAfterSessionLock(cancellable);
+        if (cancellable.is_cancelled())
+            return;
 
         // Setting used for detection of a fresh install and do compatibility
         // changes if necessary...
@@ -245,28 +278,30 @@ export default class TilingRoundedExtension extends Extension {
         this._cancellable?.cancel();
         this._cancellable = null;
 
-        this._settingsOverrider.destroy();
+        this._settingsOverrider?.destroy();
         this._settingsOverrider = null;
-        this._moveHandler.destroy();
+        this._moveHandler?.destroy();
         this._moveHandler = null;
-        this._resizeHandler.destroy();
+        this._resizeHandler?.destroy();
         this._resizeHandler = null;
-        this._keybindingHandler.destroy();
+        this._keybindingHandler?.destroy();
         this._keybindingHandler = null;
-        this._layoutsManager.destroy();
+        this._layoutsManager?.destroy();
         this._layoutsManager = null;
-        this._focusHintManager.destroy();
+        this._focusHintManager?.destroy();
         this._focusHintManager = null;
 
-        this._altTabOverride.destroy();
+        this._altTabOverride?.destroy();
         this._altTabOverride = null;
+        this._maximizedWindowGap?.destroy();
+        this._maximizedWindowGap = null;
 
-        this._twm.destroy();
+        this._twm?.destroy();
         this._twm = null;
 
         Util.destroy();
 
-        this.settings.destroy();
+        this.settings?.destroy();
         this.settings = null;
 
         // Restore old functions.
@@ -279,6 +314,46 @@ export default class TilingRoundedExtension extends Extension {
             delete w.isTiled;
             delete w.tiledRect;
             delete w.untiledRect;
+        });
+    }
+
+    /**
+     * Frees the numpad shortcuts of the tiling shortcuts (for example
+     * Super+KP_9) from GNOME's shortcuts which use the same physical key with
+     * the NumLock-off name (Super+KP_Prior switches the workspace). Otherwise
+     * only one of both works. The overridden shortcuts are restored when the
+     * extension is disabled. Shortcuts changed in the preferences are
+     * handled the next time the extension is enabled.
+     *
+     * @param {string[]} shortcutKeys the settings keys of the tiling shortcuts.
+     */
+    _overrideNumpadConflicts(shortcutKeys) {
+        const own = shortcutKeys.flatMap(key => this.settings.getStrv(key));
+        const schemaSource = Gio.SettingsSchemaSource.get_default();
+        const arrayType = new GLib.VariantType('as');
+
+        [
+            'org.gnome.desktop.wm.keybindings',
+            'org.gnome.mutter.keybindings',
+            'org.gnome.shell.keybindings'
+        ].forEach(schemaId => {
+            if (!schemaSource.lookup(schemaId, true))
+                return;
+
+            const gnomeSettings = new Gio.Settings({ schema_id: schemaId });
+            gnomeSettings.settings_schema.list_keys().forEach(key => {
+                const value = gnomeSettings.get_value(key);
+                if (!value.is_of_type(arrayType))
+                    return;
+
+                const { list, removed } = removeNumpadConflicts(value.deepUnpack(), own);
+                if (!removed.length)
+                    return;
+
+                console.debug(`Tiling Rounded: ${removed} removed from ${schemaId} ${key}`);
+                this._settingsOverrider.add(gnomeSettings, key,
+                    new GLib.Variant('as', list));
+            });
         });
     }
 
@@ -343,25 +418,20 @@ export default class TilingRoundedExtension extends Extension {
 
         let contents;
         try {
-            [, contents] = await file.load_contents_async(cancellable);
+            [contents] = await file.load_contents_async(cancellable);
         } catch (e) {
             if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 logError(e);
             return;
         }
 
-        if (!contents.length)
+        // disable() may have run while the file was being read.
+        if (cancellable.is_cancelled() || !contents.length)
             return;
 
         let states;
         try {
-            const bytes = typeof contents?.get_data === 'function'
-                ? contents.get_data()
-                : contents;
-            const text = typeof bytes === 'string'
-                ? bytes
-                : new TextDecoder().decode(new Uint8Array(bytes));
-            states = JSON.parse(text);
+            states = JSON.parse(new TextDecoder().decode(contents));
         } catch (e) {
             logError(e, '[Tiling Rounded] Failed to restore session state');
             return;

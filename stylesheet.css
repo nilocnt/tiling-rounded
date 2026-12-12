@@ -8,15 +8,34 @@
 }
 
 .tiling-menu-container {
-    padding: 20px;
+    padding: 6px;
 }
 
-.tiling-menu-container > StBoxLayout {
-    spacing: 15px;
-    padding: 15px;
-    border-radius: 20px;
+.tiling-rounded-layout-bar {
+    background-color: rgba(36, 36, 36, 0.95);
+    border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 
-.tiling-menu-container > StBoxLayout > StIcon {
-    icon-size: 64px;
+.tiling-rounded-layout-thumb {
+    border-radius: 8px;
+}
+
+.tiling-rounded-layout-thumb:checked {
+    background-color: st-transparentize(-st-accent-color, 0.75);
+}
+
+.tiling-rounded-layout-zone {
+    background-color: rgba(255, 255, 255, 0.18);
+    border-radius: 3px;
+}
+
+.tiling-rounded-layout-zone:active {
+    background-color: -st-accent-color;
+}
+
+.reset-preferences-group list.boxed-list {
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
 }

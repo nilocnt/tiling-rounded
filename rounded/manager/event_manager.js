@@ -28,14 +28,16 @@ export function enableEffect() {
     }
     // Add the effect to new windows when they are opened.
     connect(global.display, 'window-created', (_, win) => {
-        const actor = win.get_compositor_private();
+        const actor = win?.get_compositor_private();
+        if (!actor) {
+            return;
+        }
         // If wm_class_instance of Meta.Window is null, wait for it to be
-        // set before applying the effect.
-        if (win?.wmClass === null) {
-            const notifyId = win.connect('notify::wm-class', () => {
-                applyEffectTo(actor);
-                win.disconnect(notifyId);
-            });
+        // set before applying the effect. The connection is tracked, so it
+        // is also dropped if the extension is disabled or the window is
+        // destroyed before the class is set.
+        if (win.wmClass === null) {
+            connectOnce(win, 'notify::wm-class', () => applyEffectTo(actor));
         }
         else {
             applyEffectTo(actor);
@@ -82,6 +84,36 @@ callback) {
     });
 }
 /**
+ * Like {@link connect}, but the handler runs at most once and disconnects
+ * itself. The connection is tracked in the list of all connections, so
+ * {@link disconnectAll} still removes it if the signal never fires.
+ *
+ * @param object - The object to connect the callback to.
+ * @param signal - The name of the signal.
+ * @param callback - The function to run on the first emission.
+ */
+function connectOnce(object, signal, callback) {
+    const entry = { object, id: 0 };
+    entry.id = object.connect(signal, () => {
+        disconnectEntry(entry);
+        callback();
+    });
+    connections.push(entry);
+}
+/**
+ * Disconnect a single tracked connection. Does nothing if it was already
+ * disconnected, for example by {@link disconnectAll}.
+ *
+ * @param entry - The entry created by {@link connectOnce}.
+ */
+function disconnectEntry(entry) {
+    const index = connections.indexOf(entry);
+    if (index === -1)
+        return;
+    connections.splice(index, 1);
+    entry.object.disconnect(entry.id);
+}
+/**
  * Disconnect all connected signals from all actors or a specific object.
  * Pruning disconnected entries keeps the array from growing unboundedly as
  * windows are opened and closed over the lifetime of the session.
@@ -118,10 +150,7 @@ function applyEffectTo(actor) {
     // not ready when the window is created. In this case, we wait until it is
     // ready before applying the effect.
     if (!actor.firstChild) {
-        const id = actor.connect('notify::first-child', () => {
-            applyEffectTo(actor);
-            actor.disconnect(id);
-        });
+        connectOnce(actor, 'notify::first-child', () => applyEffectTo(actor));
         return;
     }
     const texture = actor.get_texture();

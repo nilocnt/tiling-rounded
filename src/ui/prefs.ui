@@ -220,6 +220,20 @@
               <property name="title" translatable="yes" comments="Translators: This is a setting under the 'Gaps' preference group in the 'General' tab to add gaps between maximized windows and the screen edges">Maximized Windows</property>
             </object>
           </child>
+          <child>
+            <object class="AdwSpinRow" id="maximized_window_gap">
+              <property name="title" translatable="yes" comments="Translators: This is a setting under the 'Gaps' preference group in the 'General' tab to leave a gap around windows which are really maximized or fullscreen">Maximized Windows Margin</property>
+              <property name="subtitle" translatable="yes" comments="Translators: This is an explanation for the 'Maximized Windows Margin' setting">Margin in pixels around maximized and fullscreen windows, revealing the wallpaper. 0 disables it</property>
+              <property name="activatable-widget">maximized_window_gap</property>
+              <property name="adjustment">
+                <object class="GtkAdjustment">
+                  <property name="upper">24</property>
+                  <property name="step-increment">1</property>
+                  <property name="page-increment">4</property>
+                </object>
+              </property>
+            </object>
+          </child>
         </object>
       </child>
       <!-- ======================================================================================== -->
@@ -893,11 +907,6 @@
       <object class="AdwPreferencesGroup">
         <property name="title" translatable="yes" comments="Translators: This is a header for a preference group in the 'Layouts' tab">General</property>
         <child>
-          <object class="AdwSwitchRow" id="show_layout_panel_indicator">
-            <property name="title" translatable="yes" comments="Translators: This is a setting in the 'General' preference group in the 'Layouts' tab to enable an icon in the top panel with some settings for the layouts">Panel Indicator</property>
-          </object>
-        </child>
-        <child>
           <object class="ShortcutListener" id="search_popup_layout">
             <property name="title" translatable="yes" comments="Translators: This is a keybinding in the 'General' preference group in the 'Layouts' tab to show a popup with a list of the defined layouts">Search for a Layout</property>
             <property name="subtitle" translatable="yes" comments="Translators: This is the explanation for the keybinding 'Search for a Layout' in the 'General' preference group in the 'Layouts' tab">Open a popup listing all the available layouts</property>
@@ -917,6 +926,13 @@
             <style>
               <class name="boxed-list"/>
             </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton" id="import_winzones_layouts_button">
+            <property name="label" translatable="yes" comments="Translators: Imports built-in layouts from the WinZones GNOME Shell extension into Tiling Rounded">Import WinZones layouts</property>
+            <property name="halign">end</property>
+            <property name="margin-top">6</property>
           </object>
         </child>
       </object>

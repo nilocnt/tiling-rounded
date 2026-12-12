@@ -43,6 +43,8 @@ export default class Prefs extends ExtensionPreferences {
         if (settings.get_boolean('enable-advanced-experimental-features'))
             window.add(layoutsPage);
 
+        this._addAboutPage(window);
+
         // Bind settings to GUI
         this._bindSwitches(settings, builder);
         this._bindSpinbuttons(settings, builder);
@@ -227,6 +229,107 @@ export default class Prefs extends ExtensionPreferences {
         page.add(applicationsGroup);
         page.add(globalSettingsGroup);
         window.add(page);
+    }
+
+    _addAboutPage(window) {
+        const settings = this.getSettings();
+        const page = new Adw.PreferencesPage({
+            title: 'About',
+            icon_name: 'help-about-symbolic',
+        });
+
+        const aboutGroup = new Adw.PreferencesGroup();
+        const nameRow = new Adw.ActionRow({
+            title: this.metadata.name ?? 'Tiling Rounded',
+        });
+        nameRow.add_suffix(new Gtk.Label({
+            label: this.metadata['version-name'] ??
+                String(this.metadata.version ?? ''),
+            valign: Gtk.Align.CENTER,
+            css_classes: ['dim-label'],
+        }));
+        aboutGroup.add(nameRow);
+
+        const url = this.metadata.url;
+        const sourceRow = new Adw.ActionRow({
+            title: 'Source code',
+            subtitle: url ?? '',
+            activatable: Boolean(url),
+        });
+        sourceRow.add_suffix(new Gtk.Image({ icon_name: 'go-next-symbolic' }));
+        if (url) {
+            sourceRow.connect('activated', () => {
+                Gtk.show_uri(window, url, Gdk.CURRENT_TIME);
+            });
+        }
+        aboutGroup.add(sourceRow);
+        page.add(aboutGroup);
+
+        const debugGroup = new Adw.PreferencesGroup({ title: 'Debug' });
+        const debugRow = new Adw.SwitchRow({
+            title: 'Enable debug logs',
+            subtitle: 'Run journalctl -o cat -f /usr/bin/gnome-shell in your terminal to see the log',
+        });
+        settings.bind('debug-mode', debugRow, 'active',
+            Gio.SettingsBindFlags.DEFAULT);
+        debugGroup.add(debugRow);
+        page.add(debugGroup);
+
+        const resetGroup = new Adw.PreferencesGroup({
+            css_classes: ['reset-preferences-group'],
+        });
+        const resetRow = new Adw.PreferencesRow({
+            activatable: false,
+        });
+        const resetButton = new Gtk.Button({
+            label: 'Reset preferences',
+            halign: Gtk.Align.CENTER,
+            width_request: 220,
+            margin_top: 6,
+            margin_bottom: 6,
+            css_classes: ['destructive-action', 'pill'],
+        });
+        resetButton.connect('clicked', () => {
+            this._confirmResetPreferences(window, settings);
+        });
+        resetRow.set_child(resetButton);
+        resetGroup.add(resetRow);
+        page.add(resetGroup);
+
+        window.add(page);
+    }
+
+    _confirmResetPreferences(window, settings) {
+        const dialog = new Adw.AlertDialog({
+            heading: 'Reset preferences?',
+            body: 'All extension settings will be restored to their default values. This cannot be undone.',
+        });
+        dialog.add_response('cancel', 'Cancel');
+        dialog.add_response('reset', 'Reset');
+        dialog.set_response_appearance('reset',
+            Adw.ResponseAppearance.DESTRUCTIVE);
+        dialog.set_default_response('cancel');
+        dialog.set_close_response('cancel');
+        dialog.connect('response', (_dialog, response) => {
+            if (response === 'reset')
+                this._resetPreferences(settings);
+        });
+        dialog.present(window);
+    }
+
+    _resetPreferences(settings) {
+        // These keys are internal bookkeeping: resetting them would re-run
+        // migrations or lose the original values of overridden settings.
+        const internalKeys = [
+            'last-version-installed',
+            'overridden-settings',
+            'settings-version',
+            'legacy-settings-migrated',
+        ];
+
+        settings.list_keys()
+            .filter(key => !internalKeys.includes(key))
+            .forEach(key => settings.reset(key));
     }
 
     _createPaddingsRow() {
@@ -458,7 +561,6 @@ export default class Prefs extends ExtensionPreferences {
             'enable-raise-tile-group',
             'tilegroups-in-app-switcher',
             'maximize-with-gap',
-            'show-layout-panel-indicator',
             'enable-advanced-experimental-features',
             'disable-tile-groups',
             'low-performance-move-mode',
@@ -488,6 +590,7 @@ export default class Prefs extends ExtensionPreferences {
             'screen-left-gap',
             'screen-right-gap',
             'screen-bottom-gap',
+            'maximized-window-gap',
             'focus-hint-outline-size',
             'focus-hint-outline-border-radius',
             'toggle-maximize-tophalf-timer',

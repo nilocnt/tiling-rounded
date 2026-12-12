@@ -26,10 +26,15 @@ function withActorLock(actor, fn) {
 }
 export function onAddEffect(actor) {
     return withActorLock(actor, async () => {
-        logDebug(`Adding effect to ${actor?.metaWindow.wmClass}`);
         const win = actor.metaWindow;
+        if (!win)
+            return;
+        logDebug(`Adding effect to ${win.wmClass}`);
         // Skip windows that already have the effect to prevent a memory leak
         const shouldHaveEffect = await shouldEnableEffect(win);
+        // The window may have been destroyed while waiting.
+        if (!actor.metaWindow)
+            return;
         const effect = getRoundedCornersEffect(actor);
         const hasEffect = effect && actor.tilingRoundedData;
         if (!shouldHaveEffect || hasEffect) {
@@ -208,9 +213,23 @@ function refreshShadow(actor) {
  * @param actor - The window actor to refresh the rounded corners settings for.
  */
 function refreshRoundedCorners(actor) {
+    // Resizing (e.g. during a tile animation) emits size events on every
+    // frame. Keep at most one refresh queued behind the running one: it reads
+    // the window state when it starts, so it always sees the latest size.
+    if (actor.tilingRoundedRefreshPending)
+        return actor.tilingRoundedLock;
+    actor.tilingRoundedRefreshPending = true;
     return withActorLock(actor, async () => {
+        // Cleared as soon as this run starts, so an event arriving while it
+        // runs still queues one more refresh.
+        actor.tilingRoundedRefreshPending = false;
         const win = actor.metaWindow;
+        if (!win)
+            return;
         const shouldHaveEffect = await shouldEnableEffect(win);
+        // The window may have been destroyed while waiting.
+        if (!actor.metaWindow)
+            return;
         const windowInfo = actor.tilingRoundedData;
         const effect = getRoundedCornersEffect(actor);
         const hasEffect = effect && windowInfo;

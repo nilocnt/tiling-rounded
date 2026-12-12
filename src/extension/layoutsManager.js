@@ -1,9 +1,7 @@
-import { Clutter, Gio, GLib, GObject, Meta, Shell, St } from '../dependencies/gi.js';
+import { Clutter, GObject, Meta, Shell, St } from '../dependencies/gi.js';
 import {
     _,
-    Main,
-    PanelMenu,
-    PopupMenu
+    Main
 } from '../dependencies/shell.js';
 
 import { Layout, Settings } from '../common.js';
@@ -74,25 +72,11 @@ export default class TilingLayoutsManager {
             Shell.ActionMode.NORMAL,
             this.openPopupSearch.bind(this)
         );
-
-        // Add panel indicator
-        this._panelIndicator = new PanelIndicator();
-        Main.panel.addToStatusArea(
-            'tiling-rounded@nilocnt',
-            this._panelIndicator);
-        this._settingsId = Settings.changed('show-layout-panel-indicator', () => {
-            this._panelIndicator.visible = Settings.getBoolean('show-layout-panel-indicator');
-        });
-        this._panelIndicator.visible = Settings.getBoolean('show-layout-panel-indicator');
-        this._panelIndicator.connect('layout-activated', (src, idx) => this.startLayouting(idx));
     }
 
     destroy() {
-        Settings.disconnect(this._settingsId);
         this._finishLayouting();
         this._keyBindings.forEach(key => Main.wm.removeKeybinding(key));
-        this._panelIndicator.destroy();
-        this._panelIndicator = null;
     }
 
     /**
@@ -454,136 +438,6 @@ class TilingLayoutsSearchItem extends St.Label {
                 padding: 8px\
                 margin-bottom: 2px`,
             reactive: true
-        });
-    }
-});
-
-/**
- * A panel indicator to activate and favoritize a layout.
- */
-const PanelIndicator = GObject.registerClass({
-    Signals: { 'layout-activated': { param_types: [GObject.TYPE_INT] } }
-}, class PanelIndicator extends PanelMenu.Button {
-    _init() {
-        super._init(0.0, 'Layout Indicator (Tiling Rounded)');
-
-        const path = GLib.build_filenamev([
-            Settings.getExtension().path,
-            'media',
-            'preferences-desktop-apps-symbolic.svg'
-        ]);
-        const gicon = new Gio.FileIcon({ file: Gio.File.new_for_path(path) });
-        this.add_child(new St.Icon({
-            gicon,
-            style_class: 'system-status-icon'
-        }));
-
-        const menuAlignment = 0.0;
-        this.setMenu(new PopupMenu.PopupMenu(this, menuAlignment, St.Side.TOP));
-
-        if (MajorShellVersion >= 50) {
-            // Remove action that is set via PanelMenu.Button so that we can use
-            // can set a new action with our own code.
-            this.remove_action(this._clickGesture);
-
-            this._clickGesture = new Clutter.ClickGesture();
-            this._clickGesture.set_recognize_on_press(true);
-            this._clickGesture.set_enabled(true);
-            this._clickGesture.connectObject('recognize', () => {
-                this._updateItems();
-                this.menu.toggle();
-            }, this);
-
-            this.add_action(this._clickGesture);
-        }
-    }
-
-    vfunc_event(event) {
-        if (this.menu &&
-            (event.type() === Clutter.EventType.TOUCH_BEGIN ||
-             event.type() === Clutter.EventType.BUTTON_PRESS)
-        ) {
-            this._updateItems();
-            this.menu.toggle();
-        }
-
-        return Clutter.EVENT_PROPAGATE;
-    }
-
-    _updateItems() {
-        this.menu.removeAll();
-
-        const layouts = Util.getLayouts();
-        if (!layouts.length) {
-            // Translators: This is a placeholder text within a popup, if the user didn't define a tiling layout.
-            const item = new PopupMenu.PopupMenuItem(_('No valid layouts defined.'));
-            item.setSensitive(false);
-            this.menu.addMenuItem(item);
-        } else {
-            // Update favorites with monitor count and fill with '-1', if necessary
-            const tmp = Settings.getStrv('favorite-layouts');
-            const count = Math.max(Main.layoutManager.monitors.length, tmp.length);
-            const favorites = [...new Array(count)].map((m, monitorIndex) => {
-                return tmp[monitorIndex] ?? '-1';
-            });
-            Settings.setStrv('favorite-layouts', favorites);
-
-            // Create popup menu items
-            layouts.forEach((layout, idx) => {
-                const name = layout._name || `Layout ${idx + 1}`;
-                const item = new PopupFavoriteMenuItem(name, idx);
-                item.connect('activate', () => {
-                    Main.overview.hide();
-                    this.emit('layout-activated', idx);
-                });
-                item.connect('favorite-changed', this._updateItems.bind(this));
-                this.menu.addMenuItem(item);
-            });
-        }
-
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
-        const settingsButton = new PopupMenu.PopupImageMenuItem(_('Preferences'), 'emblem-system-symbolic');
-        // Center button without changing the size (for the hover highlight)
-        settingsButton._icon.set_x_expand(true);
-        settingsButton.label.set_x_expand(true);
-        settingsButton.connect('activate',
-            () => Settings.getExtension().openPreferences());
-        this.menu.addMenuItem(settingsButton);
-    }
-});
-
-/**
- * A PopupMenuItem for the PopupMenu of the PanelIndicator.
- */
-const PopupFavoriteMenuItem = GObject.registerClass({
-    Signals: { 'favorite-changed': { param_types: [GObject.TYPE_INT] } }
-}, class PopupFavoriteMenuItem extends PopupMenu.PopupBaseMenuItem {
-    _init(text, layoutIndex) {
-        super._init();
-
-        this.add_child(new St.Label({
-            text,
-            x_expand: true
-        }));
-
-        const favorites = Settings.getStrv('favorite-layouts');
-        Main.layoutManager.monitors.forEach((m, monitorIndex) => {
-            const favoriteButton = new St.Button({
-                child: new St.Icon({
-                    icon_name: favorites[monitorIndex] === `${layoutIndex}` ? 'starred-symbolic' : 'non-starred-symbolic',
-                    style_class: 'popup-menu-icon'
-                })
-            });
-            this.add_child(favoriteButton);
-
-            // Update gSetting with new Favorite (act as a toggle button)
-            favoriteButton.connect('clicked', () => {
-                const currFavorites = Settings.getStrv('favorite-layouts');
-                currFavorites[monitorIndex] = currFavorites[monitorIndex] === `${layoutIndex}` ? '-1' : `${layoutIndex}`;
-                Settings.setStrv('favorite-layouts', currFavorites);
-                this.emit('favorite-changed', monitorIndex);
-            });
         });
     }
 });

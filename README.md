@@ -50,6 +50,19 @@ gnome-extensions enable "$UUID"
 On Wayland, log out and back in if GNOME Shell does not reload the extension
 immediately.
 
+## Development
+
+Validate the source tree and build the installable ZIP locally:
+
+```bash
+bash scripts/check.sh       # JavaScript, JSON, XML/UI and schema syntax
+python3 tests/validate.py   # metadata, layouts, imports and asset checks
+bash scripts/build.sh       # dist/tiling-rounded@nilocnt.shell-extension.zip
+```
+
+GitHub Actions runs the same checks on every push and pull request and uploads
+the ZIP as a build artifact.
+
 ## Important: Disable Conflicting Extensions
 
 Do not run other tiling or rounded-corner extensions at the same time as this

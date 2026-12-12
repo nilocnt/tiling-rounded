@@ -1,0 +1,17 @@
+# Node.js dependencies (only used by optional local tooling)
+node_modules/
+
+# Generated build output
+dist/
+build/
+*.shell-extension.zip
+tiling-rounded@nilocnt.tar.xz
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Editor and operating-system files
+.DS_Store
+*.swp
+*~
